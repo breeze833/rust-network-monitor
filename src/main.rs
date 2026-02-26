@@ -1,41 +1,6 @@
-use anyhow::{Result, Context};
-use std::net::IpAddr;
-use std::time::Duration;
-use tokio::net::TcpStream;
-use tokio::time::timeout;
-
-#[derive(Debug)]
-struct MonitorTarget {
-    host: String,
-    ip: IpAddr,
-    tcp_port: Option<u16>,
-}
-
-#[derive(Debug)]
-struct MonitoringResult {
-    ping_latency: Result<Duration>,
-    tcp_alive: Option<Result<bool>>,
-}
-
-async fn check_ping(ip: IpAddr) -> Result<Duration> {
-    let payload = [0u8; 8];
-    // surge-ping 0.8+ 建議直接使用 ping 函式或透過 Client
-    let (_packet, latency) = surge_ping::ping(ip, &payload).await
-        .context("Ping request failed")?;
-    
-    Ok(latency)
-}
-
-async fn check_tcp(host: &str, port: u16) -> Result<bool> {
-    let addr = format!("{}:{}", host, port);
-    let connect_timeout = Duration::from_secs(3);
-    
-    match timeout(connect_timeout, TcpStream::connect(&addr)).await {
-        Ok(Ok(_)) => Ok(true),
-        Ok(Err(_)) => Ok(false),
-        Err(_) => Ok(false), // Timeout
-    }
-}
+use anyhow::Result;
+use std::time::{Duration, SystemTime};
+use rust_monitor::{MonitorTarget, RealNetwork, run_check};
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -46,26 +11,17 @@ async fn main() -> Result<()> {
         tcp_port: Some(443),
     };
 
+    let checker = RealNetwork;
     let mut interval = tokio::time::interval(Duration::from_secs(60));
     println!("--- Starting Monitoring for {} (Interval: 60s) ---", target.host);
 
     loop {
         interval.tick().await;
-        let now = std::time::SystemTime::now();
+        let now = SystemTime::now();
         println!("\nCheck triggered at: {:?}", now);
 
-        // 執行檢查並儲存至結構體
-        let ping_result = check_ping(target.ip).await;
-        let tcp_result = if let Some(port) = target.tcp_port {
-            Some(check_tcp(&target.host, port).await)
-        } else {
-            None
-        };
-
-        let result = MonitoringResult {
-            ping_latency: ping_result,
-            tcp_alive: tcp_result,
-        };
+        // 呼叫從 lib.rs 匯出的檢查邏輯
+        let result = run_check(&target, &checker).await;
 
         // 顯示結果
         match &result.ping_latency {

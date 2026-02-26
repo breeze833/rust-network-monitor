@@ -7,3 +7,7 @@ edition = "2024"
 tokio = { version = "1", features = ["full"] }
 surge-ping = "0.8"
 anyhow = "1.0"
+async-trait = "0.1"
+
+[dev-dependencies]
+mockall = "0.13"
