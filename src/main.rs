@@ -1,6 +1,6 @@
 use anyhow::Result;
 use std::time::{Duration, SystemTime};
-use rust_monitor::{MonitorTarget, RealNetwork, run_check};
+use rust_monitor::{MonitorTarget, RealNetwork, MonitorUseCase};
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -11,19 +11,21 @@ async fn main() -> Result<()> {
         tcp_port: Some(443),
     };
 
+    // Infrastructure: 使用實際的網路實作
     let checker = RealNetwork;
+    
     let mut interval = tokio::time::interval(Duration::from_secs(60));
-    println!("--- Starting Monitoring for {} (Interval: 60s) ---", target.host);
+    println!("--- Starting Monitoring (Clean Arch) for {} ---", target.host);
 
     loop {
         interval.tick().await;
         let now = SystemTime::now();
         println!("\nCheck triggered at: {:?}", now);
 
-        // 呼叫從 lib.rs 匯出的檢查邏輯
-        let result = run_check(&target, &checker).await;
+        // Use Case: 執行監控邏輯，傳入實體與適配器
+        let result = MonitorUseCase::run_check(&target, &checker).await;
 
-        // 顯示結果
+        // 呈現層：負責輸出結果
         match &result.ping_latency {
             Ok(latency) => println!("ICMP Ping: OK, Latency: {:?}", latency),
             Err(e) => println!("ICMP Ping: FAILED ({})", e),
