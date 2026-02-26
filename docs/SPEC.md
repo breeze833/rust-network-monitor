@@ -3,7 +3,7 @@
 ## 功能需求 (Functional Requirements)
 
 ### P0: 核心可用性 (Core Availability)
-- ICMP Ping 延遲監控：定期檢查目標主機的回應時間。
+- ICMP Ping 延遲監控：定期檢查目標主機的回應時間 (預設每 1 分鐘檢查一次)。
 - TCP 埠口存活檢查：驗證特定服務埠口是否正常監聽。
 
 ### P1: 進階檢測與配置 (Advanced Detection & Config)
