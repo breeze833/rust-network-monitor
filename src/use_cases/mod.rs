@@ -10,10 +10,16 @@ impl MonitorUseCase {
         } else {
             None
         };
+        let http_result = if let Some(url) = &target.http_url {
+            Some(checker.check_http(url).await)
+        } else {
+            None
+        };
 
         MonitoringResult {
             ping_latency: ping_result,
             tcp_alive: tcp_result,
+            http_status: http_result,
         }
     }
 }
