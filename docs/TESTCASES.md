@@ -1,53 +1,61 @@
-# Rust Network Monitor 測試規格書 (P0 核心功能)
+# Rust Network Monitor 測試規格書 (P0-P2 完整版)
 
-本文件詳述 `rust-monitor` P0 階段（ICMP Ping 與 TCP 埠口檢查）的測試方案，包含全自動單元測試與人工驗證流程。
-
----
-
-## 1. 全自動測試 (Automated Tests)
-這些測試已整合於 `src/main.rs` 的 `mod tests` 中，可透過 `cargo test` 隨時執行，不需 Root 權限。
-
-### 1.1 TCP 正常連線測試 (`test_tcp_success`)
-*   **測試目標**：確認 `check_tcp` 能識別開啟中的埠口。
-*   **模擬方法**：在測試中動態啟動一個 `TcpListener` 並隨機分配埠口，隨後進行連線。
-*   **預期結果**：回傳 `Ok(true)`。
-
-### 1.2 TCP 連線失敗測試 (`test_tcp_fail`)
-*   **測試目標**：確認 `check_tcp` 能識別關閉的埠口。
-*   **模擬方法**：嘗試連線至本地未使用的埠口（例如 Port 1）。
-*   **預期結果**：回傳 `Ok(false)`。
-
-### 1.3 核心邏輯模擬測試 (`test_logic_with_mock_ping`)
-*   **測試目標**：驗證監測流程 `run_check` 是否能正確處理網路層回傳的數據，並排除 Root 權限依賴。
-*   **模擬方法**：使用 `MockConnectivity` 模擬 ICMP 回應 (15ms) 與 TCP 失敗狀態。
-*   **預期結果**：
-    *   `ping_latency` 應為 `Ok(15ms)`。
-    *   `tcp_alive` 應正確包裝 Mock 設定的結果。
+本文件詳述 `rust-monitor` 各階段的測試方案，包含全自動單元測試與人工驗證流程。
 
 ---
 
-## 2. 人工驗證測試 (Manual Verification)
-適用於整合測試環境，需具備網路權限（如 `sudo` 或 `CAP_NET_RAW`）。
+## 1. P0: 核心功能測試 (ICMP & TCP)
 
-### 2.1 實機正常路徑 (Happy Path)
-*   **目標**：`8.8.8.8`, Port 443
-*   **預期結果**：ICMP 延遲正常，TCP 顯示 `OPEN`。
+### 1.1 全自動測試 (Automated)
+*   **TCP 正常連線測試 (`test_tcp_success`)**: 驗證 `check_tcp` 能識別開啟中的埠口。
+*   **TCP 連線失敗測試 (`test_tcp_fail`)**: 驗證 `check_tcp` 能識別關閉的埠口。
+*   **核心邏輯模擬測試 (`test_monitor_usecase_logic`)**: 使用 `MockConnectivity` 模擬 ICMP (15ms)、TCP 失敗與 HTTP 成功狀態，驗證 UseCase 的協調邏輯。
 
-### 2.2 服務斷線模擬 (Service Down)
-*   **目標**：`8.8.8.8`, Port 12345 (未開啟埠口)
-*   *預期結果**：ICMP 正常，TCP 顯示 `CLOSED or TIMEOUT`。
-
-### 2.3 網路中斷模擬 (Host Down)
-*   **方法**：拔除網路線或將目標設為區網內不存在的 IP（例如 `10.255.255.1`）。
-*   **預期結果**：ICMP 顯示 `FAILED`，TCP 在 3 秒後顯示 `TIMEOUT`。
-
-### 2.4 權限邊界測試 (Permission Check)
-*   **方法**：直接以一般使用者執行 `cargo run`（不使用 sudo）。
-*   **預期結果**：ICMP 顯示 `FAILED (Permission denied)`，程式不應崩潰且 TCP 檢查應能獨立運作。
+### 1.2 人工驗證 (Manual)
+*   **實機正常路徑**: 檢查 `8.8.8.8` 的 ICMP 與 TCP 443。
+*   **服務斷線模擬**: 檢查未開啟的埠口，預期顯示 `CLOSED or TIMEOUT`。
 
 ---
 
-## 3. 測試環境要求
-*   **OS**: Linux (建議)
-*   **Rust**: 1.75+ (建議使用 2024 Edition)
-*   **Dependencies**: `tokio`, `surge-ping`, `mockall`, `async-trait`
+## 2. P1: 進階檢測與配置測試 (HTTP & JSON & DNS)
+
+### 2.1 全自動測試 (Automated)
+*   **DNS 解析邏輯測試 (`src/infrastructure/config.rs`)**:
+    *   **僅提供 Host**: 驗證是否能自動解析出 IP。
+    *   **僅提供 IP**: 驗證是否能直接使用並正確賦值。
+    *   **Host 與 IP 同時提供且正確**: 驗證解析結果包含該 IP 則通過。
+    *   **Host 與 IP 不符**: 驗證是否會報錯（例如 `localhost` 配上 `8.8.8.8`）。
+    *   **資料缺失**: 驗證當兩者皆無時是否正確報錯。
+
+### 2.2 人工驗證 (Manual)
+*   **JSON 載入測試**: 建立 `config.json` 並填入多個目標，驗證程式啟動後是否正確巡檢所有目標。
+*   **HTTP 狀態碼測試**: 
+    *   監控 `google.com` (200 OK) -> 預期顯示 `OK, Status: 200`。
+    *   監控一個不存在的網址 (如 `http://localhost/404`) -> 預期顯示 `FAILED` 或非 200 狀態碼。
+*   **HTTPS 憑證測試**: 監控一個過期或無效憑證的 HTTPS 網站 -> 預期顯示 `FAILED (SSL certificate error)`。
+
+---
+
+## 3. P2: 告警與指標測試 (Webhook & Prometheus)
+
+### 3.1 全自動測試 (Automated)
+*   **Prometheus 指標輸出測試 (`test_metrics_output`)**:
+    *   驗證 `metrics_handler` 產生的文字是否包含預期的指標名稱（如 `monitor_ping_latency_ms`）與設定的標籤數值。
+*   **告警服務邏輯測試 (`test_alert_service_...`)**:
+    *   **有 Webhook 時**: 驗證發生異常時，是否**有**呼叫 `send_alert` 並帶入正確參數。
+    *   **無 Webhook 時**: 驗證異常時是否保持靜默（不呼叫 Mock 方法）。
+
+### 3.2 人工驗證 (Manual)
+*   **Metrics 端點測試**: 執行 `cargo run` 後，存取 `http://localhost:8080/metrics`，確認各目標的 `host` 標籤與數值是否即時更新。
+*   **Webhook 實測**: 
+    *   在 `config.json` 填入 Discord Webhook URL。
+    *   刻意將目標 IP 設錯觸發失敗 -> 預期 Discord 頻道收到告警訊息。
+*   **併發壓力測試**: 觀察 Metrics 伺服器啟動後，是否會影響監控迴圈的準確性（應互不干擾）。
+
+---
+
+## 4. 測試環境與工具
+*   **Rust Toolchain**: 1.75+ (2024 Edition)
+*   **依賴庫**: `mockall` (模擬物件), `tokio` (非同步執行), `prometheus` (指標格式), `axum` (Web 測試)。
+*   **權限要求**: 執行 ICMP 測試或 `RealNetwork` 整合測試需 `sudo` 或調整網路能力 (capabilities)。
+
