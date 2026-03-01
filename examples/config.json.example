@@ -1,0 +1,16 @@
+[
+  {
+    "host": "google.com",
+    "tcp_port": 443,
+    "http_url": "https://www.google.com"
+  },
+  {
+    "ip": "1.1.1.1",
+    "tcp_port": 53
+  },
+  {
+    "host": "example.com",
+    "ip": "93.184.216.34",
+    "http_url": "http://example.com"
+  }
+]
