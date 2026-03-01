@@ -6,6 +6,7 @@ use tokio::time::timeout;
 use crate::domain::Connectivity;
 
 pub mod config;
+pub mod metrics;
 pub struct RealNetwork {
     http_client: reqwest::Client,
 }
@@ -45,5 +46,22 @@ impl Connectivity for RealNetwork {
         let response = self.http_client.get(url).send().await
             .context("HTTP request failed")?;
         Ok(response.status().as_u16())
+    }
+}
+
+#[async_trait::async_trait]
+impl crate::domain::Notification for RealNetwork {
+    async fn send_alert(&self, webhook_url: &str, message: &str) -> Result<()> {
+        let payload = serde_json::json!({
+            "content": message
+        });
+        
+        self.http_client.post(webhook_url)
+            .json(&payload)
+            .send()
+            .await
+            .context("Failed to send alert via webhook")?;
+        
+        Ok(())
     }
 }

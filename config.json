@@ -2,7 +2,8 @@
   {
     "host": "google.com",
     "tcp_port": 443,
-    "http_url": "https://www.google.com"
+    "http_url": "https://www.google.com",
+    "webhook_url": "https://discord.com/api/webhooks/your_id/your_token"
   },
   {
     "ip": "1.1.1.1",

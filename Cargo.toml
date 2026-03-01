@@ -12,6 +12,9 @@ reqwest = { version = "0.12", features = ["json", "rustls-tls"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 trust-dns-resolver = "0.23"
+axum = "0.7"
+prometheus = { version = "0.13", features = ["process"] }
+lazy_static = "1.4"
 
 [dev-dependencies]
 mockall = "0.13"

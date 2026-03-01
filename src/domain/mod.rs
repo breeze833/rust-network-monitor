@@ -8,6 +8,7 @@ pub struct MonitorTarget {
     pub ip: IpAddr,
     pub tcp_port: Option<u16>,
     pub http_url: Option<String>,
+    pub webhook_url: Option<String>,
 }
 
 #[derive(Debug)]
@@ -24,4 +25,10 @@ pub trait Connectivity: Send + Sync {
     async fn ping(&self, ip: IpAddr) -> Result<Duration>;
     async fn check_tcp(&self, host: &str, port: u16) -> Result<bool>;
     async fn check_http(&self, url: &str) -> Result<u16>;
+}
+
+#[cfg_attr(test, mockall::automock)]
+#[async_trait::async_trait]
+pub trait Notification: Send + Sync {
+    async fn send_alert(&self, webhook_url: &str, message: &str) -> Result<()>;
 }

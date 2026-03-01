@@ -11,6 +11,7 @@ pub struct ConfigTarget {
     pub ip: Option<IpAddr>,
     pub tcp_port: Option<u16>,
     pub http_url: Option<String>,
+    pub webhook_url: Option<String>,
 }
 
 pub async fn load_config(path: &str) -> Result<Vec<MonitorTarget>> {
@@ -45,6 +46,7 @@ async fn resolve_target(
                 ip,
                 tcp_port: rt.tcp_port,
                 http_url: rt.http_url,
+                webhook_url: rt.webhook_url,
             })
         }
         (None, Some(ip)) => {
@@ -53,6 +55,7 @@ async fn resolve_target(
                 ip,
                 tcp_port: rt.tcp_port,
                 http_url: rt.http_url,
+                webhook_url: rt.webhook_url,
             })
         }
         (Some(host), Some(ip)) => {
@@ -63,6 +66,7 @@ async fn resolve_target(
                     ip,
                     tcp_port: rt.tcp_port,
                     http_url: rt.http_url,
+                    webhook_url: rt.webhook_url,
                 })
             } else {
                 Err(anyhow!("Host {} does not resolve to given IP {}", host, ip))
@@ -92,6 +96,7 @@ mod tests {
             ip: None,
             tcp_port: None,
             http_url: None,
+            webhook_url: None,
         };
         let result = resolve_target(rt, &resolver).await;
         assert!(result.is_ok());
@@ -110,6 +115,7 @@ mod tests {
             ip: Some(ip),
             tcp_port: Some(8080),
             http_url: None,
+            webhook_url: None,
         };
         let result = resolve_target(rt, &resolver).await.unwrap();
         assert_eq!(result.ip, ip);
@@ -126,6 +132,7 @@ mod tests {
             ip: Some(ip),
             tcp_port: None,
             http_url: None,
+            webhook_url: None,
         };
         let result = resolve_target(rt, &resolver).await;
         assert!(result.is_ok());
@@ -140,6 +147,7 @@ mod tests {
             ip: Some(ip),
             tcp_port: None,
             http_url: None,
+            webhook_url: None,
         };
         let result = resolve_target(rt, &resolver).await;
         assert!(result.is_err());
@@ -154,6 +162,7 @@ mod tests {
             ip: None,
             tcp_port: None,
             http_url: None,
+            webhook_url: None,
         };
         let result = resolve_target(rt, &resolver).await;
         assert!(result.is_err());
